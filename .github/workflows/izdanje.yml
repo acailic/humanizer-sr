@@ -27,4 +27,8 @@ jobs:
           git archive --format=zip --prefix=humanizer-sr/ -o humanizer-sr.zip HEAD
           verzija="${GITHUB_REF_NAME#v}"
           awk -v v="$verzija" '/^## /{p=($2==v); next} p' CHANGELOG.md > beleske.md
-          gh release create "$GITHUB_REF_NAME" humanizer-sr.zip --title "$GITHUB_REF_NAME" --notes-file beleske.md
+          if gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1; then
+            gh release upload "$GITHUB_REF_NAME" humanizer-sr.zip --clobber
+          else
+            gh release create "$GITHUB_REF_NAME" humanizer-sr.zip --title "$GITHUB_REF_NAME" --notes-file beleske.md
+          fi

@@ -50,7 +50,7 @@ npx skills add acailic/humanizer-sr --global --agent codex
 npx skills add acailic/humanizer-sr --global --agent cursor
 ```
 
-**Claude aplikacija:** preuzmi [humanizer-sr.zip](https://github.com/acailic/humanizer-sr/releases/latest/download/humanizer-sr.zip) i dodaj ga kao skill u podešavanjima. Nemoj „Download ZIP“ sa vrha strane, jer se folder u njemu zove drugačije od skilla.
+**Claude aplikacija:** preuzmi `humanizer-sr.zip` iz poslednjeg [izdanja](https://github.com/acailic/humanizer-sr/releases) i dodaj ga kao skill u podešavanjima. Može i [ZIP celog repoa](https://github.com/acailic/humanizer-sr/archive/refs/heads/main.zip), ali prvo raspakuj folder, preimenuj ga u `humanizer-sr` i ponovo ga zapakuj.
 
 **Bez instalacije:** otvori [SKILL.md](SKILL.md), nalepi ga u razgovor i ispod dodaj tekst.
 

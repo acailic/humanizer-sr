@@ -32,4 +32,4 @@ python3 scripts/pismo.py SKILL.md README.md AGENTS.md CHANGELOG.md tests/izmene.
 claude plugin validate .
 ```
 
-Novo izdanje: podigni verziju, dopuni `CHANGELOG.md` i pošalji tag `v1.2.3`. GitHub Actions pravi `humanizer-sr.zip` i izdanje.
+Novo izdanje: podigni verziju, dopuni `CHANGELOG.md` i pošalji tag `v1.2.3` ili objavi izdanje sa tim tagom na GitHubu. GitHub Actions dodaje `humanizer-sr.zip`.
