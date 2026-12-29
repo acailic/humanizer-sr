@@ -5,82 +5,167 @@
     python3 scripts/pismo.py --popravi tekst.md   ispravljen tekst na standardni izlaz
     cat tekst.md | python3 scripts/pismo.py -
 
-Popravlja samo ono što ima jedno moguće čitanje. Ćirilično „р“ u latiničnoj reči
-može da bude p (po izgledu) ili r (po glasu), pa se takva reč samo prijavljuje.
-Kod, linkovi, mejl adrese i YAML zaglavlje se preskaču.
+Popravlja samo reči koje imaju jedno moguće čitanje, a ostale prijavljuje:
+- ćirilično „р“ u latiničnoj reči može da bude p (po izgledu) ili r (po glasu);
+- latinično „nj“ u ćiriličnoj reči može da bude њ ili нј;
+- reč koja po slovima vuče na jedno, a po okolini na drugo pismo.
+
+Glavno pismo se određuje za svaki pasus. Preskaču se YAML zaglavlje, kod između
+navodnika i ograda, HTML oznake, URL-ovi, odredišta linkova i mejl adrese.
+Kod koji je označen samo uvlačenjem ne preskače se.
 """
 
 import argparse
+import os
 import re
 import sys
 import unicodedata
 from collections import Counter
 
+CIR, LAT = "ćirilica", "latinica"
+
 CIR_U_LAT = dict(zip("абвгдђежзијклмнопрстћуфхцчш", "abvgdđežzijklmnoprstćufhcčš"))
 CIR_U_LAT.update({"љ": "lj", "њ": "nj", "џ": "dž"})
-LAT_U_CIR = {lat: cir for cir, lat in CIR_U_LAT.items()}
+LAT_U_CIR = {lat: cir for cir, lat in CIR_U_LAT.items() if len(lat) == 1}
 for _mapa in (CIR_U_LAT, LAT_U_CIR):
     _mapa.update({k.upper(): v.capitalize() for k, v in list(_mapa.items())})
-LAT_U_CIR.update({"Lj": "Љ", "Nj": "Њ", "Dž": "Џ"})
+# Uz srpska, i slova sa oznakom akcenta koja imaju svoj znak.
+SRPSKA_CIR = set(CIR_U_LAT) | set("ѐѝӣӯЀЍӢӮ")
 
-# Slova koja liče na slovo drugog pisma, a ne čitaju se isto.
+# Slova kojih nema u drugom pismu, pa ostaje samo čitanje po izgledu.
+CIR_U_LAT.update(zip("іѕІЅ", "isIS"))
+LAT_U_CIR.update(zip("xyXY", "хуХУ"))
+
+# Slova koja liče na slovo drugog pisma, a drugačije se čitaju.
 DVOSMISLENA_CIR = dict(zip("рсухРСУХВН", "pcyxPCYXBH"))
-DVOSMISLENA_LAT = {lat: cir for cir, lat in DVOSMISLENA_CIR.items()}
+DVOSMISLENA_LAT = dict(zip("pcPCBH", "рсРСВН"))
 
-# Slova koja izgledaju isto u oba pisma ne govore kojem pismu reč pripada.
-ISTOG_IZGLEDA = set("аеојАЕОЈКМТ" "aeojAEOJKMT") | set(DVOSMISLENA_CIR) | set(DVOSMISLENA_LAT)
+# Slova koja postoje u oba pisma ne govore kojem pismu reč pripada.
+ISTOG_IZGLEDA = (
+    set("аеојАЕОЈКМТіѕІЅ" "aeojAEOJKMT" "xyXY")
+    | set(DVOSMISLENA_CIR) | set(DVOSMISLENA_CIR.values())
+)
 
-LIGATURE = {
+DVOZNACI = {"lj": "љ", "nj": "њ", "dž": "џ", "dj": "ђ"}
+
+LIGATURE = str.maketrans({
     "ǆ": "dž", "ǅ": "Dž", "Ǆ": "DŽ",
     "ǉ": "lj", "ǈ": "Lj", "Ǉ": "LJ",
     "ǌ": "nj", "ǋ": "Nj", "Ǌ": "NJ",
-}
+})
+NEVIDLJIVA = "\u00ad\u200b\u200c\u200d\u2060"
+BEZ_NEVIDLJIVIH = str.maketrans("", "", NEVIDLJIVA)
 
-PRESKOCI = re.compile(
-    r"\A---\n.*?\n---(?=\n|\Z)"                       # YAML zaglavlje
-    r"|^(?P<ograda>```+|~~~+)[^\n]*\n.*?(?:^(?P=ograda)[ \t]*$|\Z)"  # blok koda
-    r"|(?P<navod>`+)(?!`).+?(?<!`)(?P=navod)(?!`)"    # kod u redu
-    r"|https?://[^\s)>\]]+|www\.[^\s)>\]]+"
-    r"|[\w.+-]+@[\w-]+(?:\.[\w-]+)+",
-    re.S | re.M,
+REC = re.compile(rf"[^\W\d_](?:[\u0300-\u036f{NEVIDLJIVA}]*[^\W\d_])*[\u0300-\u036f]*")
+
+# Strano ime ili skraćenica sa ćiriličnim nastavkom bez crtice: JSONа, Pythonом.
+STRANO_IME = re.compile(
+    r"([A-ZČĆŠŽĐ][A-Za-zČĆŠŽĐčćšžđ]+)"
+    r"(а|у|е|и|о|ом|ем|ов|ова|ове|ови|ову|овом|ових|овима|ама|ски|ска|ско)",
 )
-REC = re.compile(r"(?:[^\W\d_][\u0300-\u036f]*)+")
+
+ZAGLAVLJE = re.compile(r"---[ \t]*\r?\n(?:[^\n]*\n)*?(?:---|\.\.\.)[ \t]*(?=\r?\n|\Z)")
+OGRADA = re.compile(r"[ \t]*(?:(?:>|[-*+]|\d+[.)])[ \t]*)*(`{3,}|~{3,})([^\r\n]*)")
+PRAZNI_REDOVI = re.compile(r"\n[ \t]*\r?\n\s*")
+ADRESE = re.compile(
+    r"<(code|pre)\b[^<>]*>.*?</\1\s*>"
+    r"|</?[a-z][^<>]*>"
+    r"|(?:https?://|www\.)[^\s<>\"]+"
+    r"|(?<=\]\()[^()\s]+(?:\([^()\s]*\)[^()\s]*)*"
+    r"|(?m:^[ \t]*\[[^\]\n]+\]:[ \t]*\S+)"
+    r"|(?<![\w.+-])[\w.+-]+@[\w-]+(?:\.[\w-]+)+",
+    re.S | re.I,
+)
 
 
 def pismo(znak):
     ime = unicodedata.name(znak, "")
     if ime.startswith("CYRILLIC"):
-        return "ćirilica"
+        return CIR
     if ime.startswith("LATIN"):
-        return "latinica"
+        return LAT
     return None
 
 
-def reci(tekst):
-    """Vraća (početak, reč) za svaku reč van koda, linkova i adresa."""
+# --- Delovi koji se preskaču -------------------------------------------------
+
+def _zakloni(tekst, delovi):
+    """Zamenjuje delove razmacima, pa sve pozicije ostaju iste."""
+    izlaz, kraj = [], 0
+    for od, do in delovi:
+        izlaz += [tekst[kraj:od], re.sub(r"[^\r\n]", " ", tekst[od:do])]
+        kraj = do
+    return "".join(izlaz) + tekst[kraj:]
+
+
+def _blokovi(tekst):
+    pozicija = 0
+    m = ZAGLAVLJE.match(tekst)
+    if m and re.search(r"^[\w-]+[ \t]*:", m.group(), re.M):
+        yield m.span()
+        pozicija = m.end()
+    pocetak = znak = None
+    for red in tekst[pozicija:].splitlines(keepends=True):
+        m = OGRADA.match(red)
+        if pocetak is None:
+            if m and not (m[1][0] == "`" and "`" in m[2]):
+                pocetak, znak = pozicija, m[1]
+        elif m and m[1].startswith(znak) and not m[2].strip():
+            yield pocetak, pozicija + len(red)
+            pocetak = None
+        pozicija += len(red)
+    if pocetak is not None:
+        yield pocetak, len(tekst)
+
+
+def _pasusi(tekst):
     kraj = 0
-    for deo in PRESKOCI.finditer(tekst):
-        yield from _reci_u(tekst, kraj, deo.start())
-        kraj = deo.end()
-    yield from _reci_u(tekst, kraj, len(tekst))
+    for m in PRAZNI_REDOVI.finditer(tekst):
+        yield kraj, m.start()
+        kraj = m.end()
+    yield kraj, len(tekst)
 
 
-def _reci_u(tekst, od, do):
-    for m in REC.finditer(tekst, od, do):
-        yield m.start(), m.group()
+def _kod_u_redu(tekst):
+    for od, do in _pasusi(tekst):
+        nizovi = [m.span() for m in re.compile(r"(?<!\\)`+").finditer(tekst, od, do)]
+        poslednji = {}
+        for i, (a, b) in enumerate(nizovi):
+            poslednji[b - a] = i
+        i = 0
+        while i < len(nizovi):
+            a, b = nizovi[i]
+            if poslednji[b - a] > i:
+                j = next(j for j in range(i + 1, len(nizovi))
+                         if nizovi[j][1] - nizovi[j][0] == b - a)
+                yield a, nizovi[j][1]
+                i = j
+            i += 1
 
 
-def preslovi(rec, cilj):
-    """Prebacuje u ciljno pismo samo slova iz drugog pisma."""
-    if cilj == "latinica":
+def samo_proza(tekst):
+    tekst = _zakloni(tekst, _blokovi(tekst))
+    tekst = _zakloni(tekst, _kod_u_redu(tekst))
+    return _zakloni(tekst, (m.span() for m in ADRESE.finditer(tekst)))
+
+
+# --- Preslovljavanje jedne reči ----------------------------------------------
+
+def preslovi(rec, cilj, spoji=True):
+    """Prebacuje u ciljno pismo slova iz drugog pisma.
+
+    Za ćirilicu, `spoji` određuje da li je nj jedno slovo (њ) ili dva (нј).
+    """
+    if cilj == LAT:
         sve_veliko = len(rec) > 1 and rec.isupper()
         zamene = (CIR_U_LAT.get(z, z) for z in rec)
         return "".join(z.upper() if sve_veliko else z for z in zamene)
     rezultat, i = [], 0
     while i < len(rec):
         par = rec[i:i + 2]
-        if len(par) == 2 and par in LAT_U_CIR:
-            rezultat.append(LAT_U_CIR[par])
+        if spoji and _dvoznak(par):
+            slovo = DVOZNACI[preslovi(par.lower(), LAT)]
+            rezultat.append(slovo.upper() if par[0].isupper() else slovo)
             i += 2
         else:
             rezultat.append(LAT_U_CIR.get(rec[i], rec[i]))
@@ -88,28 +173,51 @@ def preslovi(rec, cilj):
     return "".join(rezultat)
 
 
-def po_izgledu(rec, cilj):
-    mapa = DVOSMISLENA_CIR if cilj == "latinica" else DVOSMISLENA_LAT
-    return preslovi("".join(mapa.get(z, z) for z in rec), cilj)
+def _dvoznak(par):
+    """lj, nj, dž ili dj u kojem je bar jedno slovo latinično."""
+    return (
+        len(par) == 2
+        and any(pismo(z) == LAT for z in par)
+        and "".join(CIR_U_LAT.get(z, z) for z in par.lower()) in DVOZNACI
+    )
+
+
+def _citanja(rec, cilj):
+    dvosmislena = DVOSMISLENA_CIR if cilj == LAT else DVOSMISLENA_LAT
+    po_izgledu = "".join(dvosmislena.get(z, z) for z in rec)
+    citanja = [preslovi(rec, cilj)]
+    if cilj == CIR:
+        citanja.append(preslovi(rec, cilj, spoji=False))
+    citanja.append(preslovi(po_izgledu, cilj))
+    return [c for c in dict.fromkeys(citanja) if _cisto(c, cilj)]
+
+
+def _cisto(rec, cilj):
+    if cilj == CIR:
+        return all(z in SRPSKA_CIR or pismo(z) is None for z in rec)
+    return all(pismo(z) != CIR for z in rec)
 
 
 def ispravi(rec, glavno):
     """Za reč sa oba pisma vraća (predlozi, sigurno)."""
-    skracenica = re.fullmatch(r"([A-ZČĆŠŽĐ]{2,})([а-яђјљњћџ]+)", rec)
-    if skracenica and glavno == "ćirilica":
-        return ["-".join(skracenica.groups())], False
+    drugo = LAT if glavno == CIR else CIR
+    strano = STRANO_IME.fullmatch(rec) if glavno == CIR else None
+    if strano:
+        return ["-".join(strano.groups()), *_citanja(rec, CIR)[:1]], False
 
     broj = Counter(pismo(z) for z in rec if z not in ISTOG_IZGLEDA)
-    cir, lat = broj["ćirilica"], broj["latinica"]
-    cilj = glavno if cir == lat else ("ćirilica" if cir > lat else "latinica")
+    predlozi = _citanja(rec, glavno)
+    if broj[drugo] > broj[glavno]:
+        return list(dict.fromkeys(predlozi + _citanja(rec, drugo))), False
+    return predlozi, len(predlozi) == 1
 
-    dvosmislena = DVOSMISLENA_CIR if cilj == "latinica" else DVOSMISLENA_LAT
-    po_glasu = preslovi(rec, cilj)
-    predlozi = [po_glasu]
-    if any(z in dvosmislena for z in rec):
-        predlozi.append(po_izgledu(rec, cilj))
-    cisto = {pismo(z) for z in po_glasu} == {cilj}
-    return list(dict.fromkeys(predlozi)), len(predlozi) == 1 and cisto
+
+# --- Pregled teksta ----------------------------------------------------------
+
+def _vise_slova(slova):
+    if not slova[CIR] and not slova[LAT]:
+        return None
+    return CIR if slova[CIR] > slova[LAT] else LAT
 
 
 def pregledaj(tekst):
@@ -117,53 +225,85 @@ def pregledaj(tekst):
 
     Greška je (početak, reč, vrsta, predlozi, sigurno).
     """
-    lista = list(reci(tekst))
-    slova = Counter(pismo(z) for _, rec in lista for z in rec)
-    glavno = "ćirilica" if slova["ćirilica"] > slova["latinica"] else "latinica"
+    proza = samo_proza(tekst)
+    pasusi, ukupno = [], Counter()
+    for od, do in _pasusi(proza):
+        lista, slova = [], Counter()
+        for m in REC.finditer(proza, od, do):
+            rec = unicodedata.normalize("NFC", m.group().translate(BEZ_NEVIDLJIVIH))
+            broj = Counter(pismo(z) for z in rec)
+            lista.append((m.start(), m.group(), rec, broj))
+            if not (broj[CIR] and broj[LAT]):
+                slova.update(broj)
+        ukupno.update(slova)
+        pasusi.append((lista, slova))
 
+    glavno_u_tekstu = _vise_slova(ukupno) or LAT
     greske, drugo = [], Counter()
-    for pocetak, rec in lista:
-        sredjena = unicodedata.normalize("NFC", rec)
-        for ligatura, zamena in LIGATURE.items():
-            sredjena = sredjena.replace(ligatura, zamena)
+    for lista, slova in pasusi:
+        glavno = _vise_slova(slova) or glavno_u_tekstu
+        for i, (pocetak, izvorno, rec, broj) in enumerate(lista):
+            sredjena = rec.translate(LIGATURE)
+            strana = [z for z in rec if pismo(z) == CIR and z not in SRPSKA_CIR]
+            if broj[CIR] and broj[LAT]:
+                predlozi, sigurno = ispravi(sredjena, glavno)
+                greske.append((pocetak, izvorno, "oba pisma u jednoj reči", predlozi, sigurno))
+            elif strana:
+                vrsta = "slovo van srpske ćirilice: " + " ".join(strana)
+                greske.append((pocetak, izvorno, vrsta, [], False))
+            elif sredjena != rec or _razlozena(izvorno, rec):
+                greske.append((pocetak, izvorno, "slovo zapisano neuobičajenim znakom", [sredjena], True))
+            elif broj[CIR if glavno == LAT else LAT]:
+                susedi = lista[max(i - 1, 0):i] + lista[i + 1:i + 2]
+                if (
+                    len(rec) > 1 and not rec.isupper() and susedi
+                    and all(z in ISTOG_IZGLEDA for z in rec)
+                    and all(set(s[3]) - {None} == {glavno} for s in susedi)
+                ):
+                    greske.append((pocetak, izvorno, "cela reč od slova drugog pisma",
+                                   _citanja(rec, glavno), False))
+                elif glavno == glavno_u_tekstu:
+                    drugo[izvorno] += 1
+        if glavno != glavno_u_tekstu:
+            drugo.update(izvorno for _, izvorno, _, broj in lista if not broj[glavno_u_tekstu])
+    return glavno_u_tekstu, greske, drugo
 
-        pisma = {pismo(z) for z in sredjena} - {None}
-        strana = [z for z in sredjena if pismo(z) == "ćirilica" and z not in CIR_U_LAT]
-        if len(pisma) == 2:
-            predlozi, sigurno = ispravi(sredjena, glavno)
-            greske.append((pocetak, rec, "oba pisma u jednoj reči", predlozi, sigurno))
-        elif strana:
-            greske.append((pocetak, rec, "slovo van srpske ćirilice: " + " ".join(strana), [], False))
-        elif sredjena != rec:
-            greske.append((pocetak, rec, "slovo zapisano neuobičajenim znakom", [sredjena], True))
-        elif pisma and glavno not in pisma:
-            drugo[rec] += 1
-    return glavno, greske, drugo
+
+def _razlozena(izvorno, rec):
+    """Da li je š, č, ć ili ž zapisano kao slovo i zaseban znak."""
+    return any(rec.count(z) > izvorno.count(z) for z in "ščćžŠČĆŽ")
 
 
 def popravi(tekst):
     """Vraća tekst u kojem su ispravljene samo sigurne greške."""
-    _, greske, _ = pregledaj(tekst)
-    for pocetak, rec, _, predlozi, sigurno in reversed(greske):
+    izlaz, kraj = [], 0
+    for pocetak, rec, _, predlozi, sigurno in pregledaj(tekst)[1]:
         if sigurno:
-            tekst = tekst[:pocetak] + predlozi[0] + tekst[pocetak + len(rec):]
-    return tekst
+            izlaz += [tekst[kraj:pocetak], predlozi[0]]
+            kraj = pocetak + len(rec)
+    return "".join(izlaz) + tekst[kraj:]
 
 
-def tudja_slova(rec, glavno):
-    tudja = [z for z in rec if pismo(z) not in (glavno, None)]
-    return " ".join(f"{z} (U+{ord(z):04X})" for z in dict.fromkeys(tudja))
+# --- Komandna linija ---------------------------------------------------------
+
+def tudja_slova(rec):
+    """Slova pisma kojeg u reči ima manje."""
+    slova = Counter(pismo(z) for z in rec)
+    manje = CIR if slova[CIR] <= slova[LAT] else LAT
+    return " ".join(f"{z} (U+{ord(z):04X})" for z in dict.fromkeys(rec) if pismo(z) == manje)
 
 
 def izvestaj(ime, tekst):
     glavno, greske, drugo = pregledaj(tekst)
     print(f"{ime}: glavno pismo je {glavno}, grešaka: {len(greske)}")
+    red, pocetak_reda, dokle = 1, 0, 0
     for pocetak, rec, vrsta, predlozi, sigurno in greske:
-        red = tekst.count("\n", 0, pocetak) + 1
-        kolona = pocetak - (tekst.rfind("\n", 0, pocetak) + 1) + 1
-        poruka = f"  {red}:{kolona}  {rec}  {vrsta}"
-        if len({pismo(z) for z in rec} - {None}) == 2:
-            poruka += f"; strana slova: {tudja_slova(rec, glavno)}"
+        red += tekst.count("\n", dokle, pocetak)
+        pocetak_reda = max(pocetak_reda, tekst.rfind("\n", dokle, pocetak) + 1)
+        dokle = pocetak
+        poruka = f"  {red}:{pocetak - pocetak_reda + 1}  {rec}  {vrsta}"
+        if vrsta.startswith("oba pisma"):
+            poruka += f"; strana slova: {tudja_slova(rec)}"
         if predlozi:
             poruka += "; " + ("ispravno: " if sigurno else "proveri: ") + " ili ".join(predlozi)
         print(poruka)
@@ -174,7 +314,18 @@ def izvestaj(ime, tekst):
     return len(greske)
 
 
+def procitaj(ime):
+    if ime == "-":
+        return sys.stdin.buffer.read().decode("utf-8")
+    with open(ime, "rb") as f:
+        return f.read().decode("utf-8")
+
+
 def main(argumenti=None):
+    for tok in (sys.stdout, sys.stderr):
+        if hasattr(tok, "reconfigure"):
+            tok.reconfigure(encoding="utf-8", errors="backslashreplace", newline="")
+
     parser = argparse.ArgumentParser(description="Nalazi pomešana pisma u srpskom tekstu.")
     parser.add_argument("fajlovi", nargs="+", metavar="FAJL", help="putanja ili - za standardni ulaz")
     parser.add_argument("--popravi", action="store_true",
@@ -183,27 +334,27 @@ def main(argumenti=None):
     if opcije.popravi and len(opcije.fajlovi) > 1:
         parser.error("--popravi radi sa jednim fajlom")
 
-    for tok in (sys.stdin, sys.stdout):
-        if hasattr(tok, "reconfigure"):
-            tok.reconfigure(encoding="utf-8")
-
     ukupno = 0
     for ime in opcije.fajlovi:
-        if ime == "-":
-            tekst = sys.stdin.read()
-        else:
-            try:
-                with open(ime, encoding="utf-8", newline="") as f:
-                    tekst = f.read()
-            except (OSError, UnicodeDecodeError) as greska:
-                print(f"{ime}: ne mogu da pročitam fajl ({greska})", file=sys.stderr)
-                return 2
+        try:
+            tekst = procitaj(ime)
+        except (OSError, UnicodeDecodeError) as greska:
+            print(f"{ime}: ne mogu da pročitam fajl ({greska})", file=sys.stderr)
+            return 2
+        bom = "\ufeff" if tekst.startswith("\ufeff") else ""
+        tekst = tekst[len(bom):]
         if opcije.popravi:
-            sys.stdout.write(popravi(tekst))
+            sys.stdout.write(bom + popravi(tekst))
         else:
             ukupno += izvestaj(ime, tekst)
     return 1 if ukupno else 0
 
 
 if __name__ == "__main__":
-    sys.exit(main())
+    try:
+        kod = main()
+        sys.stdout.flush()
+    except BrokenPipeError:  # npr. kad izlaz ide u head
+        os.dup2(os.open(os.devnull, os.O_WRONLY), sys.stdout.fileno())
+        kod = 1
+    sys.exit(kod)

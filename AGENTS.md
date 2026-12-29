@@ -4,7 +4,7 @@ Skill je običan Markdown i nema build. `SKILL.md` je ono što agent čita pri s
 
 ## Fajlovi
 
-- `SKILL.md`: uputstvo i 29 obrazaca. Ovo je izvor istine.
+- `SKILL.md`: uputstvo i 29 obrazaca. Kad se drugi fajl ne slaže s njim, važi `SKILL.md`.
 - `scripts/pismo.py`: provera pisma, samo standardna biblioteka.
 - `tests/test_pismo.py`: testovi skripte.
 - `tests/izmene.md`: ručne provere prerade. Prođi ih kad menjaš `SKILL.md`.
@@ -20,6 +20,10 @@ Skill je običan Markdown i nema build. `SKILL.md` je ono što agent čita pri s
 - Verzija je ista u `SKILL.md`, `CHANGELOG.md` i `.claude-plugin/plugin.json`.
 - Primere sa pomešanim pismom stavi u kod (`` ` ``), da ih provera preskoči.
 
+## Kad menjaš `pismo.py`
+
+`--popravi` sme da promeni samo reč koja ima jedno moguće čitanje. Kad nisi siguran, reč prijavi i ponudi oba čitanja.
+
 ## Pre slanja
 
 ```bash
@@ -27,3 +31,5 @@ python3 -m unittest discover -s tests
 python3 scripts/pismo.py SKILL.md README.md AGENTS.md CHANGELOG.md tests/izmene.md
 claude plugin validate .
 ```
+
+Novo izdanje: podigni verziju, dopuni `CHANGELOG.md` i pošalji tag `v1.2.3`. GitHub Actions pravi `humanizer-sr.zip` i izdanje.

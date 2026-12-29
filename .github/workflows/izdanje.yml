@@ -1,0 +1,30 @@
+name: Izdanje
+
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: write
+
+jobs:
+  izdanje:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Testovi
+        run: python3 -m unittest discover -s tests
+      - name: Verzija u fajlovima odgovara tagu
+        run: |
+          verzija="${GITHUB_REF_NAME#v}"
+          grep -qF "version: \"$verzija\"" SKILL.md
+          grep -qF "\"version\": \"$verzija\"" .claude-plugin/plugin.json
+          grep -qF "## $verzija " CHANGELOG.md
+      - name: ZIP i izdanje
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          git archive --format=zip --prefix=humanizer-sr/ -o humanizer-sr.zip HEAD
+          verzija="${GITHUB_REF_NAME#v}"
+          awk -v v="$verzija" '/^## /{p=($2==v); next} p' CHANGELOG.md > beleske.md
+          gh release create "$GITHUB_REF_NAME" humanizer-sr.zip --title "$GITHUB_REF_NAME" --notes-file beleske.md

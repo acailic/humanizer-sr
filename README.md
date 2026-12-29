@@ -14,13 +14,13 @@ npx skills add acailic/humanizer-sr
 
 | Nacrt | Prerada |
 |---|---|
-| Na kraju dana, naš cilj je da adresiramo izazove sa kojima se timovi suočavaju i napravimo razliku u njihovom svakodnevnom radu. | Hoćemo da timovima olakšamo svakodnevni posao. |
+| Na kraju dana, naš cilj je da adresiramo izazove sa kojima se timovi suočavaju i napravimo razliku u njihovom svakodnevnom radu. | Cilj nam je da timovima olakšamo svakodnevni posao. |
 | Ljubazno Vas molimo da izvršite unos Vaših podataka kako bismo Vam omogućili pristup Vašem nalogu. | Unesite podatke da biste pristupili nalogu. |
-| Zahtev je odobren od strane komisije, a korisnici su obavešteni od strane podrške. | Komisija je odobrila zahtev, a podrška je obavestila korisnike. |
+| Zahtev je odobren od strane komisije, a korisnici su obavešteni od strane podrške. | Zahtev je odobrila komisija, a korisnike je obavestila podrška. |
 | Zdravo Nemanja, da li biste bili u mogućnosti da mi pozajmite Vašu bušilicu tokom vikenda? | Ćao, Nemanja, možeš li da mi pozajmiš bušilicu za vikend? |
 | Naravno! Evo sažetka: rok je pomeren na četvrtak. Slobodno pitajte ako vam treba još nešto! | Rok je pomeren na četvrtak. |
 
-Dobar tekst ostaje kakav jeste. Citati, brojevi, rokovi i zaključak autora se ne diraju, a sleng i greške se ne dodaju da bi tekst „delovao ljudski“. Cilj je čitljiv srpski, ne varanje AI detektora.
+Dobar tekst ostaje kakav jeste. Skill ne dira citate, brojeve, rokove i zaključak autora i ne dodaje sleng ni greške da bi tekst „delovao ljudski“. Cilj je čitljiv srpski, ne varanje AI detektora.
 
 ## Kako se koristi
 
@@ -32,7 +32,7 @@ Dobar tekst ostaje kakav jeste. Citati, brojevi, rokovi i zaključak autora se n
 | Izmenu fajla | `Humanizuj prozu u docs/objava.md.` |
 | Svoj stil | `Humanizuj ovo mojim stilom.`, pa uzorak od dva-tri pasusa i nacrt |
 
-U alatima koji podržavaju prečice radi i `/humanizer-sr`.
+U alatima sa komandama radi i `/humanizer-sr`, a posle instalacije kao Claude Code plugin `/humanizer-sr:humanizer-sr`.
 
 ## Instalacija
 
@@ -50,7 +50,7 @@ npx skills add acailic/humanizer-sr --global --agent codex
 npx skills add acailic/humanizer-sr --global --agent cursor
 ```
 
-**Claude aplikacija:** preuzmi [ZIP](https://github.com/acailic/humanizer-sr/archive/refs/heads/main.zip) i dodaj ga kao skill u podešavanjima.
+**Claude aplikacija:** preuzmi [humanizer-sr.zip](https://github.com/acailic/humanizer-sr/releases/latest/download/humanizer-sr.zip) i dodaj ga kao skill u podešavanjima. Nemoj „Download ZIP“ sa vrha strane, jer se folder u njemu zove drugačije od skilla.
 
 **Bez instalacije:** otvori [SKILL.md](SKILL.md), nalepi ga u razgovor i ispod dodaj tekst.
 
@@ -68,7 +68,7 @@ Svaki obrazac ima primer u [SKILL.md](SKILL.md), a gde je lako preterati i prime
 
 ## Provera pisma
 
-Reč `grаd` izgleda ispravno, ali je u njoj ćirilično `а`. Pretraga je ne nalazi, a ni model je ne vidi pouzdano. Zato uz skill ide mala skripta. Treba joj samo Python 3.9 ili noviji.
+Reč `grаd` izgleda ispravno, ali je u njoj ćirilično `а`. Pretraga je ne nalazi, a ni model je ne vidi pouzdano. Zato uz skill ide mala skripta, u folderu `scripts` instaliranog skilla. Treba joj samo Python 3.9 ili noviji.
 
 ```console
 $ python3 scripts/pismo.py tekst.md
@@ -77,7 +77,7 @@ tekst.md: glavno pismo je latinica, grešaka: 2
   3:1  сvet  oba pisma u jednoj reči; strana slova: с (U+0441); proveri: svet ili cvet
 ```
 
-`--popravi` ispisuje ispravljen tekst, a fajl ne menja. Popravlja samo reči koje imaju jedno moguće čitanje. Drugu reč iz primera ostavlja tebi, jer ćirilično `с` može da bude s po glasu i c po izgledu. Kod, linkove i mejl adrese preskače.
+`--popravi` ispisuje ispravljen tekst, a fajl ne menja. Popravlja samo reči koje imaju jedno moguće čitanje. Drugu reč iz primera ostavlja tebi, jer ćirilično `с` može da bude s po glasu i c po izgledu. Isto važi za `nj` u ćiriličnoj reči, koje može da bude њ ili нј. Kod, URL-ove, odredišta linkova i mejl adrese preskače.
 
 ## Odnos prema originalu
 

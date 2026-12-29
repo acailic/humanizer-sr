@@ -2,6 +2,7 @@ import contextlib
 import io
 import sys
 import tempfile
+import time
 import unittest
 from pathlib import Path
 
@@ -45,8 +46,67 @@ class Pismo(unittest.TestCase):
         self.assertEqual(pismo.popravi(tekst), tekst)
 
     def test_promena_pisma_usred_reci(self):
-        tekst = CIRILICA + "развоj" + " поље" + " коnj"
-        self.assertEqual(pismo.popravi(tekst), CIRILICA + "развој поље коњ")
+        self.assertEqual(pismo.popravi(CIRILICA + "развоj пољe"), CIRILICA + "развој поље")
+
+    def test_dvoznak_ima_dva_citanja(self):
+        for rec, citanja in (("коnj", ["коњ", "конј"]), ("иnjекција", ["ињекција", "инјекција"]),
+                             ("лjубав", ["љубав", "лјубав"]), ("наdjен", ["нађен", "надјен"])):
+            (_, _, _, predlozi, sigurno), = greske(CIRILICA + rec)
+            self.assertEqual(predlozi, citanja)
+            self.assertFalse(sigurno)
+
+    def test_kratka_rec_ne_prelazi_na_drugo_pismo(self):
+        # Latinično z + ćirilično а u ćiriličnom tekstu je „за“, a ne „za“.
+        for osnova, rec, ocekivano in ((CIRILICA, "z\u0430", "за"), (LATINICA, "\u0434a", "da")):
+            (_, _, _, predlozi, sigurno), = greske(osnova + rec)
+            self.assertEqual(predlozi[0], ocekivano)
+            self.assertFalse(sigurno)
+
+    def test_popravka_nikad_ne_daje_pogresnu_rec(self):
+        # U svakoj reči zameni po jedno slovo, po izgledu i po glasu.
+        latinica = ("za da se u na je to kao jedan svet cvet voda ruka pas crv Beograd Novi Sad "
+                    "ljubav konj injekcija nadživeti džep Vera Hrvatska brzina čaša žaba šuma đak").split()
+        cirilica = ("за да се у на је то као један свет цвет вода рука пас црв Београд Нови Сад "
+                    "љубав коњ инјекција надживети џеп Вера Хрватска брзина чаша жаба шума ђак").split()
+        izgled = dict(zip("aeojpcyxAEOJKMTPCBH", "аеојрсухАЕОЈКМТРСВН"))
+        obrnuto = {v: k for k, v in izgled.items()}
+        ispravljeno = 0
+        for osnova, spisak, mape in (
+            (LATINICA, latinica, (izgled, pismo.LAT_U_CIR)),
+            (CIRILICA, cirilica, (obrnuto, pismo.CIR_U_LAT)),
+        ):
+            for rec in spisak:
+                for i, znak in enumerate(rec):
+                    for mapa in mape:
+                        kvar = rec[:i] + mapa.get(znak, znak) + rec[i + 1:]
+                        if kvar == rec or len(rec) == 1:
+                            continue
+                        dobijeno = pismo.popravi(osnova + kvar)[len(osnova):]
+                        self.assertIn(dobijeno, (rec, kvar))
+                        self.assertEqual(len(greske(osnova + kvar)), 1, kvar)
+                        ispravljeno += dobijeno == rec
+        self.assertGreater(ispravljeno, 100)
+
+    def test_glavno_pismo_je_po_pasusu(self):
+        tekst = LATINICA * 5 + "\n\nОн ј\u0065 дошао кући.\n"
+        self.assertEqual(pismo.popravi(tekst), LATINICA * 5 + "\n\nОн је дошао кући.\n")
+
+    def test_cela_rec_od_slicnih_slova(self):
+        (_, _, vrsta, predlozi, _), = greske("Ovo \u0458\u0435 običan tekst na latinici.")
+        self.assertEqual((vrsta, predlozi), ("cela reč od slova drugog pisma", ["je"]))
+
+    def test_strano_ime_sa_nastavkom(self):
+        for rec, ocekivano in (("Pythonом", "Python-ом"), ("Javaом", "Java-ом"), ("GitHubа", "GitHub-а")):
+            (_, _, _, predlozi, sigurno), = greske(CIRILICA + rec)
+            self.assertEqual(predlozi[0], ocekivano)
+            self.assertFalse(sigurno)
+
+    def test_akcenti_i_merne_jedinice(self):
+        self.assertEqual(greske(CIRILICA + "с\u0450 ж\u045dвот р\u04efка 5 km/h"), [])
+        self.assertEqual(greske(LATINICA + "10 k\u2126 i 5 µm"), [])
+
+    def test_meka_crtica(self):
+        self.assertEqual(len(greske(LATINICA + "gra\u00ad\u0434")), 1)
 
     def test_velika_slova_i_dvoznaci(self):
         for cir, lat in (("ЉУБАВ", "LJUBAV"), ("Љубав", "Ljubav"), ("Џеп", "Džep"), ("Њ", "Nj")):
@@ -58,7 +118,7 @@ class Pismo(unittest.TestCase):
 
     def test_skracenica_bez_crtice(self):
         (_, _, _, predlozi, sigurno), = greske(CIRILICA + "JSONа")
-        self.assertEqual(predlozi, ["JSON-а"])
+        self.assertEqual(predlozi[0], "JSON-а")
         self.assertFalse(sigurno)
 
     def test_ligature_i_kombinovani_znaci(self):
@@ -80,6 +140,30 @@ class Pismo(unittest.TestCase):
         self.assertEqual(greske(tekst), [])
         self.assertEqual(pismo.popravi(tekst), tekst)
         self.assertEqual(len(greske(tekst + los)), 1)
+
+    def test_preskace_i_neobican_markdown(self):
+        los = "gr\u0430d"
+        for deo in (
+            f"---\r\nslug: {los}\r\n---\r\n", f"- stavka\n\n  ~~~\n  {los}\n  ~~~\n",
+            f"> ```\n> {los}\n> ```\n", f"```\n{los}\n````\n", f"[slika](slike/{los}.png)",
+            f"\n[a]: ./{los}.md\n", f"HTTPS://a.rs/x_(y)_{los}", f'<img src="{los}.png">',
+            f"<code>{los}</code>", f"```{los}``` je primer",
+        ):
+            self.assertEqual(greske(deo + LATINICA), [], deo)
+
+    def test_ne_preskace_prozu_oko_koda(self):
+        los = "gr\u0430d"
+        for deo in (
+            f"```\r\nx\r\n```\r\n{los}\r\n", f"```\nx\n  ````\n{los}\n",
+            f"Znak ` ovde.\n\n{los}\n\nZnak ` tamo.", f"---\n\n{los}\n\n---\n",
+            f"\\`nije kod {los}\\`",
+        ):
+            self.assertEqual(len(greske(deo)), 1, deo)
+
+    def test_brzina(self):
+        pocetak = time.monotonic()
+        pismo.pregledaj("a" * 100_000 + "\n\n" + "` `` " * 5_000 + "\n\n" + ("gr\u0430d " * 10 + "\n") * 1_000)
+        self.assertLess(time.monotonic() - pocetak, 10)
 
     def test_cele_reci_na_drugom_pismu_nisu_greska(self):
         _, lista, drugo = pismo.pregledaj(LATINICA + "Политика")

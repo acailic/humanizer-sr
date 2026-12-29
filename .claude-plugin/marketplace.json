@@ -10,7 +10,7 @@
     {
       "name": "humanizer-sr",
       "source": "./",
-      "description": "Prerađuje srpski tekst koji zvuči kao da ga je pisao AI, tako da zvuči kao autor, a da značenje ostane isto.",
+      "description": "Prerađuje srpski tekst koji zvuči kao da ga je pisao AI: vraća mu glas autora, a značenje ne menja.",
       "license": "MIT",
       "keywords": ["serbian", "srpski", "writing", "editing", "humanize"]
     }
