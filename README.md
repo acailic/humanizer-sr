@@ -93,6 +93,7 @@ Nedostaje ti neki kalk ili skill kvari dobru rečenicu? [Otvori issue](https://g
 
 - [Signs of AI writing](https://en.wikipedia.org/wiki/Wikipedia:Signs_of_AI_writing), Vikipedija na engleskom
 - T. Stanković, [Uticaj engleskog jezika na pravopisnu pseudonormu u srpskom](https://metodickividici.ff.uns.ac.rs/index.php/MV/article/download/2092/2114/3728), Metodički vidici 16/1, 2025 (veliko slovo)
+- [O deklinaciji prezimena ženskih osoba](https://www.ossj.rs/odluke-i-saopstenja/o-deklinaciji-prezimena-zenskih-osoba/), Odbor za standardizaciju srpskog jezika
 - [O glagolu „trebati“](https://n1info.rs/magazin/lifestyle/glagol-trebati-upotreba-greske-srpski-jezik/), N1, sa objašnjenjem Rade Stijović iz Instituta za srpski jezik SANU
 - [Kako da prepoznate ChatGPT tekst](https://vreme.com/mozaik/test-modernog-doba-kako-da-prepoznate-chatgpt-tekst/), Vreme (crta i „nije ovo, već ono“)
 - [ChatGPT i Claude bez hrvatizama](https://www.itnetwork.rs/kako-da-naterate-chatgpt-i-claude-da-pisu-savrsen-srpski-jezik-bez-hrvatizama-i-cudnih-prevoda/), ITNetwork

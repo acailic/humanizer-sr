@@ -1,5 +1,9 @@
 # Izmene
 
+## Neobjavljeno
+
+- Pravilo o ženskim prezimenima u vokativu obuhvata i prezimena na samoglasnik (Škero), prema Odboru za standardizaciju srpskog jezika.
+
 ## 1.1.0 (29. decembar 2026)
 
 Skill je naslepo isproban na tri modela i prošao je lekturu. Najvažnije ispravke:

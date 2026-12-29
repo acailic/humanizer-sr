@@ -183,7 +183,7 @@ Ako rečenica i dalje zvuči ukočeno, skrati ono oko zamenice, a „Vi“ ostav
 
 Modeli ostavljaju ime u nominativu, kao u engleskom: „Zdravo Aleksandar“. Upotrebi vokativ i odvoji ga zarezom od pozdrava: „Zdravo, Aleksandre“. Uz „dragi“ i „poštovani“ nema zareza u sredini: „Poštovani Aleksandre,“ i „Dragi Marko,“. Umesto zareza na kraju sme i uzvičnik.
 
-- Muško prezime na -ić se menja: „gospodine Petroviću“. Na -ski ostaje isto, a na -ov, -ev i -in ga ne diraj. Žensko prezime na suglasnik ostaje: „gospođo Petrović“, „gospođo Novak“.
+- Muško prezime na -ić se menja: „gospodine Petroviću“. Na -ski ostaje isto, a na -ov, -ev i -in ga ne diraj. Žensko prezime na suglasnik, -e, -i, -o i -u ostaje: „gospođo Petrović“, „gospođo Novak“, „gospođo Škero“.
 - Ženska imena na -ica dobijaju -e: „Milice“, „Ljubice“. Kod mnogih imena vokativ je isti kao nominativ (Marko, Nemanja, Marija). Gde postoje dva oblika, zadrži autorov. Kod stranih i ređih imena ne izmišljaj oblik.
 
 ### 8. Pomešana pisma
