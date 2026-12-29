@@ -1,0 +1,18 @@
+{
+  "$schema": "https://json.schemastore.org/claude-code-marketplace.json",
+  "name": "humanizer-sr",
+  "owner": {
+    "name": "acailic",
+    "url": "https://github.com/acailic"
+  },
+  "description": "Humanizer za srpski kao Claude Code plugin.",
+  "plugins": [
+    {
+      "name": "humanizer-sr",
+      "source": "./",
+      "description": "Prerađuje srpski tekst koji zvuči kao da ga je pisao AI, tako da zvuči kao autor, a da značenje ostane isto.",
+      "license": "MIT",
+      "keywords": ["serbian", "srpski", "writing", "editing", "humanize"]
+    }
+  ]
+}

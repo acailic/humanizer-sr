@@ -1,0 +1,14 @@
+{
+  "name": "humanizer-sr",
+  "description": "Prerađuje srpski tekst koji zvuči kao da ga je pisao AI, tako da zvuči kao autor, a da značenje ostane isto.",
+  "version": "1.0.0",
+  "author": {
+    "name": "acailic",
+    "url": "https://github.com/acailic"
+  },
+  "homepage": "https://github.com/acailic/humanizer-sr",
+  "repository": "https://github.com/acailic/humanizer-sr",
+  "license": "MIT",
+  "keywords": ["serbian", "srpski", "writing", "editing", "humanize"],
+  "skills": ["./"]
+}
